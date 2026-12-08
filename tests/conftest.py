@@ -84,6 +84,8 @@ class FakeClient:
         self.stream_fail_after: int | None = None
         self.download_ranges: list[tuple[int, int | None]] = []
         self.refresh_calls = 0
+        self.ensure_folder_error: Exception | None = None
+        self.uploaded_names: list[str] = []
 
     # session-bound constructor signature
     def __call__(self, *args: Any, **kwargs: Any) -> FakeClient:
@@ -144,6 +146,8 @@ class FakeClient:
         return 100 * 10**9
 
     async def ensure_folder(self, parent_uuid: str, name: str) -> DriveFolder:
+        if self.ensure_folder_error:
+            raise self.ensure_folder_error
         for folder in self.folders.values():
             if folder.name == name and folder.parent_uuid == parent_uuid:
                 return folder
@@ -213,6 +217,16 @@ class FakeClient:
         if progress:
             progress(size)
         plain, _, ext = name.rpartition(".")
+        # like the Internxt server: one file per name and type in a folder (HTTP 409)
+        if any(
+            f.plain_name == plain and f.type == ext
+            for f in self.files.values()
+            if f.folder_uuid == folder_uuid
+        ):
+            from custom_components.internxt.aiointernxt import InternxtConflictError
+
+            raise InternxtConflictError(f"{name}: HTTP 409: File already exists")
+        self.uploaded_names.append(name)
         n = next(self._ids)
         f = DriveFile(
             uuid=f"file-{n}", file_id=f"{n:024x}", plain_name=plain, type=ext, size=size,

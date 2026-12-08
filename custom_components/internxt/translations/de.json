@@ -20,11 +20,31 @@
           "code": "Code"
         }
       },
+      "folder": {
+        "title": "Backup-Ordner",
+        "description": "Wähle den Ordner in Internxt, in dem Home Assistant seine Backups ablegt, zum Beispiel `Home Assistant Backups` oder `Backups/Haus 1`. Unterordner trennst du mit `/`; fehlende Ordner werden angelegt. Wenn mehrere Home-Assistant-Instanzen dieses Internxt-Konto nutzen, gib jeder einen eigenen Ordner. Sonst stehen die Backups aller Instanzen in einer Liste und lassen sich kaum unterscheiden.",
+        "data": {
+          "folder_name": "Backup-Ordner"
+        },
+        "data_description": {
+          "folder_name": "Pfad unterhalb der obersten Ebene deines Internxt Drive. Er darf nicht leer sein und keine Teile `.` oder `..` enthalten."
+        }
+      },
       "reauth_confirm": {
         "title": "Erneut bei Internxt anmelden",
         "description": "Die Verbindung zu Internxt für {email} ist abgelaufen. Gib dein Passwort ein, um dich neu anzumelden.",
         "data": {
           "password": "Passwort"
+        }
+      },
+      "reconfigure": {
+        "title": "Backup-Ordner ändern",
+        "description": "Neue Backups landen im Ordner unten; er wird angelegt, falls es ihn noch nicht gibt. **Backups im bisherigen Ordner werden weder verschoben noch gelöscht.** Sie bleiben dort liegen und Home Assistant zeigt sie nicht mehr an; verschiebe sie bei Bedarf selbst in Internxt. Unterordner trennst du mit `/`. Nutze für jede Home-Assistant-Instanz auf diesem Konto einen eigenen Ordner.",
+        "data": {
+          "folder_name": "Backup-Ordner"
+        },
+        "data_description": {
+          "folder_name": "Pfad unterhalb der obersten Ebene deines Internxt Drive. Er darf nicht leer sein und keine Teile `.` oder `..` enthalten."
         }
       }
     },
@@ -35,12 +55,15 @@
       "account_blocked": "Internxt hat dieses Konto nach zu vielen Fehlversuchen gesperrt. Entsperren kann nur der Internxt-Support.",
       "cannot_connect": "Internxt ist nicht erreichbar. Prüfe die Internetverbindung und versuche es erneut.",
       "preflight_failed": "Die Anmeldung hat geklappt, aber der Verbindungstest (Ordner anlegen, kleine Datei hoch- und herunterladen) ist fehlgeschlagen. Details stehen im Home-Assistant-Protokoll.",
-      "unknown": "Unerwarteter Fehler. Details stehen im Home-Assistant-Protokoll."
+      "unknown": "Unerwarteter Fehler. Details stehen im Home-Assistant-Protokoll.",
+      "invalid_folder": "Gib einen Ordnerpfad wie `Home Assistant Backups` oder `Backups/Haus 1` ein. Er darf nicht leer sein und keine Teile `.` oder `..` enthalten.",
+      "folder_failed": "Internxt konnte diesen Ordner nicht anlegen oder öffnen. Details stehen im Home-Assistant-Protokoll."
     },
     "abort": {
       "already_configured": "Dieses Internxt-Konto ist bereits eingerichtet.",
       "reauth_successful": "Erneut bei Internxt angemeldet.",
-      "wrong_account": "Das ist ein anderes Internxt-Konto als das hier eingerichtete."
+      "wrong_account": "Das ist ein anderes Internxt-Konto als das hier eingerichtete.",
+      "reconfigure_successful": "Der Backup-Ordner wurde geändert. Home Assistant lädt die Integration jetzt neu."
     }
   },
   "exceptions": {
@@ -100,6 +123,9 @@
     },
     "overwrite_incomplete": {
       "message": "Die neue Fassung von {path} liegt als {temp} in Internxt, die alte im Papierkorb, aber das Umbenennen ist fehlgeschlagen ({error}). Benenne {temp} in Internxt um."
+    },
+    "invalid_backup_folder": {
+      "message": "Der gespeicherte Backup-Ordner „{folder}“ ist kein gültiger Pfad. Ändere ihn über „Neu konfigurieren“ im Menü der Integration."
     }
   },
   "entity": {

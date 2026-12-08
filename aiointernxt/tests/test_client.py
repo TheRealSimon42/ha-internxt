@@ -17,6 +17,7 @@ from aiointernxt import (
     Credentials,
     InternxtAccountBlocked,
     InternxtAuthError,
+    InternxtConflictError,
     InternxtConnectionError,
     InternxtError,
     InternxtQuotaError,
@@ -617,6 +618,23 @@ async def test_file_entry_recovered_after_lost_answer(fake) -> None:
     f = await client.upload_bytes(data, folder_uuid="root-uuid", name="a.tar")
     assert f.name == "a.tar"
     assert await client.download_bytes(f) == data
+
+
+async def test_same_name_in_a_folder_is_a_conflict(fake) -> None:
+    """A fixed file name collides with a file that is still there (issue #3).
+
+    The server allows one file per name and type in a folder (HTTP 409). Only a lost
+    answer for the very same upload is recovered, not a different file of that name.
+    """
+    _, client = fake
+    await client.login("simon@example.com", PASSWORD)
+    first = await client.upload_bytes(b"probe", folder_uuid="root-uuid", name="t.txt")
+    with pytest.raises(InternxtConflictError):
+        await client.upload_bytes(b"probe", folder_uuid="root-uuid", name="t.txt")
+    assert await client.download_bytes(first) == b"probe"
+    await client.delete_file(first.uuid)
+    again = await client.upload_bytes(b"probe", folder_uuid="root-uuid", name="t.txt")
+    assert again.uuid != first.uuid
 
 
 async def test_multipart_memory_stays_flat(fake, monkeypatch) -> None:

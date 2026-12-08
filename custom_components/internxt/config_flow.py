@@ -4,11 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import logging
+import secrets
 from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+)
 from homeassistant.const import CONF_CODE, CONF_EMAIL, CONF_PASSWORD
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
@@ -17,7 +23,9 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
+from . import InternxtConfigEntry, async_ensure_fresh_token
 from .aiointernxt import (
+    Credentials,
     InternxtAccountBlocked,
     InternxtAuthError,
     InternxtClient,
@@ -35,10 +43,13 @@ from .const import (
     DOMAIN,
     UPGRADE_URL,
 )
+from .paths import InvalidFolderPath, backup_folder_path, clean_folder_path
 
 _LOGGER = logging.getLogger(__name__)
 
-PREFLIGHT_FILE = "ha-internxt-connection-test.txt"
+# Every connection test uploads under a fresh name: a fixed name collides with a leftover
+# file or with a second Home Assistant instance testing at the same time (HTTP 409).
+PREFLIGHT_PREFIX = "ha-internxt-connection-test"
 
 STEP_USER_SCHEMA = vol.Schema(
     {
@@ -61,6 +72,13 @@ STEP_PASSWORD_SCHEMA = vol.Schema(
         ),
     }
 )
+STEP_FOLDER_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_FOLDER_NAME): TextSelector(
+            TextSelectorConfig(type=TextSelectorType.TEXT)
+        ),
+    }
+)
 STEP_TWO_FACTOR_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_CODE): TextSelector(
@@ -79,6 +97,7 @@ class InternxtConfigFlow(ConfigFlow, domain=DOMAIN):
         self._email: str | None = None
         self._password: str | None = None
         self._client: InternxtClient | None = None
+        self._credentials: Credentials | None = None
 
     def _placeholders(self) -> dict[str, str]:
         return {"email": self._email or "", "upgrade_url": UPGRADE_URL}
@@ -218,28 +237,108 @@ class InternxtConfigFlow(ConfigFlow, domain=DOMAIN):
             )
         self._abort_if_unique_id_configured()
 
-        if not await self._async_preflight(client, errors):
-            return None
-        return self.async_create_entry(
-            title=self._email,
-            data={
-                CONF_EMAIL: self._email,
-                CONF_FOLDER_NAME: DEFAULT_FOLDER_NAME,
-                **data,
-            },
+        # Nothing is created in Internxt before the user has chosen the backup folder.
+        self._credentials = credentials
+        return await self.async_step_folder()
+
+    async def async_step_folder(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the backup folder, then test it and create the entry."""
+        assert self._credentials is not None
+        errors: dict[str, str] = {}
+        suggested = DEFAULT_FOLDER_NAME
+        if user_input is not None:
+            suggested = user_input[CONF_FOLDER_NAME]
+            try:
+                folder = clean_folder_path(suggested)
+            except InvalidFolderPath:
+                folder = ""
+            if not folder:
+                errors["base"] = "invalid_folder"
+            elif await self._async_preflight(self._get_client(), folder, errors):
+                return self.async_create_entry(
+                    title=self._email,
+                    data={
+                        CONF_EMAIL: self._email,
+                        CONF_FOLDER_NAME: folder,
+                        CONF_TOKEN: self._credentials.token,
+                        CONF_MNEMONIC: self._credentials.mnemonic,
+                    },
+                )
+        return self.async_show_form(
+            step_id="folder",
+            data_schema=self.add_suggested_values_to_schema(
+                STEP_FOLDER_SCHEMA, {CONF_FOLDER_NAME: suggested}
+            ),
+            description_placeholders=self._placeholders(),
+            errors=errors,
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the backup folder. Existing backups stay where they are."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        suggested = entry.data.get(CONF_FOLDER_NAME, DEFAULT_FOLDER_NAME)
+        if user_input is not None:
+            suggested = user_input[CONF_FOLDER_NAME]
+            try:
+                folder = clean_folder_path(suggested)
+            except InvalidFolderPath:
+                folder = ""
+            if not folder:
+                errors["base"] = "invalid_folder"
+            else:
+                try:
+                    current = backup_folder_path(entry.data)
+                except InvalidFolderPath:
+                    current = None
+                if folder != current and entry.state is ConfigEntryState.LOADED:
+                    # create it now, so a problem shows up here and not as a failed reload
+                    await self._async_check_folder(entry, folder, errors)
+                if not errors:
+                    return self.async_update_reload_and_abort(
+                        entry,
+                        data_updates={CONF_FOLDER_NAME: folder},
+                        reload_even_if_entry_is_unchanged=False,
+                    )
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                STEP_FOLDER_SCHEMA, {CONF_FOLDER_NAME: suggested}
+            ),
+            description_placeholders=self._placeholders(),
+            errors=errors,
+        )
+
+    async def _async_check_folder(
+        self, entry: InternxtConfigEntry, folder: str, errors: dict[str, str]
+    ) -> None:
+        client = entry.runtime_data.client
+        try:
+            await async_ensure_fresh_token(self.hass, entry)
+            await client.ensure_folder_path(client.user.root_folder_uuid, folder)
+        except InternxtConnectionError:
+            errors["base"] = "cannot_connect"
+        except InternxtError:
+            _LOGGER.exception("Could not create the Internxt backup folder %s", folder)
+            errors["base"] = "folder_failed"
+
     async def _async_preflight(
-        self, client: InternxtClient, errors: dict[str, str]
+        self, client: InternxtClient, folder_path: str, errors: dict[str, str]
     ) -> bool:
         """Create the backup folder and round-trip a small file, so problems show up now."""
         try:
-            folder = await client.ensure_folder(
-                client.user.root_folder_uuid, DEFAULT_FOLDER_NAME
+            folder_uuid = await client.ensure_folder_path(
+                client.user.root_folder_uuid, folder_path
             )
             probe = b"Home Assistant connection test for Internxt.\n"
             uploaded = await client.upload_bytes(
-                probe, folder_uuid=folder.uuid, name=PREFLIGHT_FILE
+                probe,
+                folder_uuid=folder_uuid,
+                name=f"{PREFLIGHT_PREFIX}-{secrets.token_hex(4)}.txt",
             )
             try:
                 if await client.download_bytes(uploaded) != probe:

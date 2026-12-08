@@ -15,7 +15,7 @@ Eine Integration zu bauen ist der leichte Teil, sie am Laufen zu halten die eige
 
 ## Features
 
-- Internxt as a backup location in **Settings → System → Backups** (Home Assistant 2026.4 or newer)
+- Internxt as a backup location in **Settings → System → Backups** (Home Assistant 2026.4 or newer), in a folder path of your choice
 - Streaming upload and download with flat memory use, also for multi-GB backups on a Raspberry Pi
 - Client-side AES-256-CTR encryption in Internxt's own format: backups can also be downloaded in the Internxt web or desktop app
 - Login with two-factor authentication; the password is used once and never stored
@@ -61,8 +61,17 @@ Files must be in a folder Home Assistant may read, like `/media` or `/config/www
 
 [![Add the Internxt integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=internxt)
 
-1. **Settings → Devices & services → Add integration → Internxt**, log in with e-mail and password (plus 2FA code if enabled). Setup creates the folder *Home Assistant Backups* and runs a short connection test.
-2. **Settings → System → Backups → Backup settings**: select Internxt as a location.
+1. **Settings → Devices & services → Add integration → Internxt**, log in with e-mail and password (plus 2FA code if enabled).
+2. Choose the **backup folder**: a path in your Internxt Drive such as `Home Assistant Backups` (the default) or `Backups/House 1`, with subfolders separated by `/`. Nothing is created in Internxt before you confirm it. Setup then creates the folder and runs a short connection test with a small file that is deleted again.
+3. **Settings → System → Backups → Backup settings**: select Internxt as a location.
+
+### Change the backup folder later
+
+Open the three-dot menu of the integration and choose **Reconfigure**. Home Assistant reloads the integration and stores new backups in the new folder (created if missing). **Existing backups are not moved or deleted:** they stay in the old folder and Home Assistant stops listing them. Move them in Internxt yourself if you want to keep them in the list, or switch back to the old folder to see them again.
+
+### Several Home Assistant instances on one Internxt account
+
+Give every instance **its own folder**, for example `Backups/House 1` and `Backups/House 2`. Instances that share a folder list each other's backups, and the names do not tell you which instance they belong to. Automatic retention only deletes an instance's own backups, but deleting one by hand works across instances.
 
 ## Good to know
 

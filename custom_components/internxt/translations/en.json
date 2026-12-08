@@ -20,11 +20,31 @@
           "code": "Code"
         }
       },
+      "folder": {
+        "title": "Backup folder",
+        "description": "Choose the folder in Internxt where Home Assistant stores its backups, for example `Home Assistant Backups` or `Backups/House 1`. Subfolders are separated by `/`; missing folders are created. If several Home Assistant instances use this Internxt account, give each its own folder. Otherwise the backups of all instances end up in one list and are hard to tell apart.",
+        "data": {
+          "folder_name": "Backup folder"
+        },
+        "data_description": {
+          "folder_name": "Path below the top level of your Internxt Drive. It cannot be empty or contain `.` or `..` parts."
+        }
+      },
       "reauth_confirm": {
         "title": "Log in to Internxt again",
         "description": "The connection to Internxt for {email} has expired. Enter your password to log in again.",
         "data": {
           "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the backup folder",
+        "description": "New backups go to the folder below; it is created if it does not exist. **Backups that are already in the current folder are not moved or deleted.** They stay where they are and Home Assistant stops listing them; move them in Internxt yourself if you still need them here. Subfolders are separated by `/`. Use a separate folder for every Home Assistant instance on this account.",
+        "data": {
+          "folder_name": "Backup folder"
+        },
+        "data_description": {
+          "folder_name": "Path below the top level of your Internxt Drive. It cannot be empty or contain `.` or `..` parts."
         }
       }
     },
@@ -35,12 +55,15 @@
       "account_blocked": "Internxt has locked this account after too many failed logins. Only Internxt support can unlock it.",
       "cannot_connect": "Could not reach Internxt. Check the internet connection and try again.",
       "preflight_failed": "Login worked, but the connection test (create folder, upload and download a small file) failed. Details are in the Home Assistant log.",
-      "unknown": "Unexpected error. Details are in the Home Assistant log."
+      "unknown": "Unexpected error. Details are in the Home Assistant log.",
+      "invalid_folder": "Enter a folder path like `Home Assistant Backups` or `Backups/House 1`. It cannot be empty or contain `.` or `..` parts.",
+      "folder_failed": "Internxt could not create or open this folder. Details are in the Home Assistant log."
     },
     "abort": {
       "already_configured": "This Internxt account is already set up.",
       "reauth_successful": "Logged in to Internxt again.",
-      "wrong_account": "This is a different Internxt account than the one set up here."
+      "wrong_account": "This is a different Internxt account than the one set up here.",
+      "reconfigure_successful": "The backup folder was changed. Home Assistant reloads the integration now."
     }
   },
   "exceptions": {
@@ -100,6 +123,9 @@
     },
     "overwrite_incomplete": {
       "message": "The new version of {path} was uploaded as {temp}, the old version is in the Internxt trash, but renaming failed ({error}). Rename {temp} in Internxt."
+    },
+    "invalid_backup_folder": {
+      "message": "The stored backup folder \"{folder}\" is not a valid path. Change it with Reconfigure in the integration's menu."
     }
   },
   "entity": {

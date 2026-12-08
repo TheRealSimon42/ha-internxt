@@ -32,7 +32,8 @@ from .aiointernxt import (
     InternxtError,
     InternxtNotFoundError,
 )
-from .const import CONF_FOLDER_NAME, DEFAULT_FOLDER_NAME, DEFAULT_UPLOAD_FOLDER, DOMAIN
+from .const import DEFAULT_UPLOAD_FOLDER, DOMAIN
+from .paths import InvalidFolderPath, backup_folder_path, clean_folder_path, is_inside
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -104,14 +105,14 @@ def _loaded_entry(hass: HomeAssistant, entry_id: str) -> InternxtConfigEntry:
 
 def _clean_folder(raw: str) -> str:
     """Normalize an Internxt folder path; reject '..' and similar tricks."""
-    parts = [p for p in raw.replace("\\", "/").split("/") if p.strip()]
-    if any(p.strip() in (".", "..") for p in parts):
+    try:
+        return clean_folder_path(raw)
+    except InvalidFolderPath as err:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="invalid_path",
             translation_placeholders={"path": raw},
-        )
-    return "/".join(p.strip() for p in parts)
+        ) from err
 
 
 def _check_files(hass: HomeAssistant, filenames: list[str]) -> list[tuple[Path, int]]:
@@ -250,10 +251,10 @@ async def _async_upload(hass: HomeAssistant, call: ServiceCall) -> ServiceRespon
 async def _async_delete(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     entry = _loaded_entry(hass, call.data[CONF_CONFIG_ENTRY_ID])
     client = entry.runtime_data.client
-    backup_folder = entry.data.get(CONF_FOLDER_NAME, DEFAULT_FOLDER_NAME)
+    backup_folder = backup_folder_path(entry.data)
     targets = [PurePosixPath("/" + _clean_folder(raw)) for raw in call.data[CONF_PATH]]
     for raw, target in zip(call.data[CONF_PATH], targets, strict=True):
-        if target.parts[1:2] == (backup_folder,):
+        if is_inside(str(target), backup_folder):
             # Backups are managed by Home Assistant's backup settings (retention).
             raise ServiceValidationError(
                 translation_domain=DOMAIN,

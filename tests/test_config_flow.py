@@ -37,6 +37,15 @@ async def _start(hass: HomeAssistant):
     )
 
 
+async def _accept_default_folder(hass: HomeAssistant, result):
+    """Answer the backup folder question with the suggested folder."""
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "folder"
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"folder_name": DEFAULT_FOLDER_NAME}
+    )
+
+
 async def test_user_flow_creates_entry_after_preflight(
     hass: HomeAssistant, fake_client: FakeClient
 ) -> None:
@@ -45,6 +54,7 @@ async def test_user_flow_creates_entry_after_preflight(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"email": " Simon@Example.com ", "password": PASSWORD}
     )
+    result = await _accept_default_folder(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == EMAIL
     assert result["data"] == {
@@ -75,6 +85,7 @@ async def test_two_factor(hass: HomeAssistant, fake_client: FakeClient) -> None:
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"code": "123 456"}
     )
+    result = await _accept_default_folder(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
@@ -100,6 +111,7 @@ async def test_login_errors(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"email": EMAIL, "password": PASSWORD}
     )
+    result = await _accept_default_folder(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
 

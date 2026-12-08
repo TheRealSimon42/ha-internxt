@@ -33,14 +33,13 @@ from .const import (
     CONF_MNEMONIC,
     CONF_TOKEN,
     DATA_BACKUP_AGENT_LISTENERS,
-    DEFAULT_FOLDER_NAME,
     DOMAIN,
     TOKEN_MIN_REMAINING,
     TOKEN_REFRESH_INTERVAL,
     UPGRADE_URL,
 )
-
 from .coordinator import InternxtStorageCoordinator
+from .paths import InvalidFolderPath, backup_folder_path
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,15 +69,22 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: InternxtConfigEntry) -> bool:
     """Set up Internxt from a config entry."""
+    try:
+        folder_path = backup_folder_path(entry.data)
+    except InvalidFolderPath as err:
+        raise ConfigEntryError(
+            translation_domain=DOMAIN,
+            translation_key="invalid_backup_folder",
+            translation_placeholders={"folder": str(entry.data.get(CONF_FOLDER_NAME))},
+        ) from err
     client = InternxtClient(async_get_clientsession(hass), client_name=CLIENT_NAME)
     client.set_credentials(
         Credentials(token=entry.data[CONF_TOKEN], mnemonic=entry.data[CONF_MNEMONIC])
     )
     try:
         await async_refresh_token(hass, entry, client)
-        folder = await client.ensure_folder(
-            client.user.root_folder_uuid,
-            entry.data.get(CONF_FOLDER_NAME, DEFAULT_FOLDER_NAME),
+        folder_uuid = await client.ensure_folder_path(
+            client.user.root_folder_uuid, folder_path
         )
     except InternxtAuthError as err:
         raise ConfigEntryAuthFailed(
@@ -97,7 +103,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: InternxtConfigEntry) -> 
 
     coordinator = InternxtStorageCoordinator(hass, entry, client)
     entry.runtime_data = InternxtRuntimeData(
-        client=client, folder_uuid=folder.uuid, coordinator=coordinator
+        client=client, folder_uuid=folder_uuid, coordinator=coordinator
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     # Storage sensors are extras: read usage in the background so a slow answer

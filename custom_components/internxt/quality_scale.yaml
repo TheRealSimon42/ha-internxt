@@ -35,7 +35,7 @@ rules:
   config-entry-unloading: done
   docs-configuration-parameters:
     status: exempt
-    comment: No options flow.
+    comment: No options flow; the backup folder is set in the setup and reconfigure flows (see README).
   docs-installation-parameters: done
   entity-unavailable: done
   integration-owner: done
@@ -72,7 +72,7 @@ rules:
   entity-translations: done
   exception-translations: done
   icon-translations: done
-  reconfiguration-flow: todo
+  reconfiguration-flow: done # change the backup folder
   repair-issues: todo
   stale-devices:
     status: exempt

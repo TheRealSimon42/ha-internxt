@@ -22,7 +22,7 @@
       },
       "folder": {
         "title": "Backup folder",
-        "description": "Choose the folder in Internxt where Home Assistant stores its backups, for example `Home Assistant Backups` or `Backups/House 1`. Subfolders are separated by `/`; missing folders are created. If several Home Assistant instances use this Internxt account, give each its own folder: an instance lists, and with its retention settings also deletes, every backup in its folder.",
+        "description": "Choose the folder in Internxt where Home Assistant stores its backups, for example `Home Assistant Backups` or `Backups/House 1`. Subfolders are separated by `/`; missing folders are created. If several Home Assistant instances use this Internxt account, give each its own folder. Otherwise the backups of all instances end up in one list and are hard to tell apart.",
         "data": {
           "folder_name": "Backup folder"
         },

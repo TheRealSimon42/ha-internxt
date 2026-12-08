@@ -71,7 +71,7 @@ Open the three-dot menu of the integration and choose **Reconfigure**. Home Assi
 
 ### Several Home Assistant instances on one Internxt account
 
-Give every instance **its own folder**, for example `Backups/House 1` and `Backups/House 2`. An instance lists every backup in its folder as its own and applies its retention settings to them, so two instances sharing a folder see each other's backups, and one instance's retention can delete the other's.
+Give every instance **its own folder**, for example `Backups/House 1` and `Backups/House 2`. Instances that share a folder list each other's backups, and the names do not tell you which instance they belong to. Automatic retention only deletes an instance's own backups, but deleting one by hand works across instances.
 
 ## Good to know
 

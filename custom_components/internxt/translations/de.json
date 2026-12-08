@@ -22,7 +22,7 @@
       },
       "folder": {
         "title": "Backup-Ordner",
-        "description": "Wähle den Ordner in Internxt, in dem Home Assistant seine Backups ablegt, zum Beispiel `Home Assistant Backups` oder `Backups/Haus 1`. Unterordner trennst du mit `/`; fehlende Ordner werden angelegt. Wenn mehrere Home-Assistant-Instanzen dieses Internxt-Konto nutzen, gib jeder einen eigenen Ordner: Eine Instanz listet jedes Backup in ihrem Ordner auf und löscht es mit ihren Aufbewahrungseinstellungen auch.",
+        "description": "Wähle den Ordner in Internxt, in dem Home Assistant seine Backups ablegt, zum Beispiel `Home Assistant Backups` oder `Backups/Haus 1`. Unterordner trennst du mit `/`; fehlende Ordner werden angelegt. Wenn mehrere Home-Assistant-Instanzen dieses Internxt-Konto nutzen, gib jeder einen eigenen Ordner. Sonst stehen die Backups aller Instanzen in einer Liste und lassen sich kaum unterscheiden.",
         "data": {
           "folder_name": "Backup-Ordner"
         },

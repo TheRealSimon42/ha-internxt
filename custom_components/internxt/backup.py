@@ -21,6 +21,7 @@ from homeassistant.components.backup import (
     suggested_filename,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
 
 from . import InternxtConfigEntry, async_ensure_fresh_token
 from .aiointernxt import (
@@ -39,6 +40,9 @@ _LOGGER = logging.getLogger(__name__)
 
 CACHE_TTL = 300
 RECENT_TTL = 600  # keep own uploads visible while Internxt's listing catches up
+# an archive without metadata younger than this may still get its metadata
+# (another uploader, listing delay), so it is not reported yet
+ORPHAN_GRACE = 3600
 METADATA_VERSION = 1
 METADATA_SUFFIX = (
     ".metadata"  # plain name suffix; Internxt stores the extension "json" separately
@@ -129,6 +133,9 @@ class InternxtBackupAgent(BackupAgent):
         self._cache: dict[str, _StoredBackup] = {}
         self._cache_expires = 0.0
         self._recent: dict[str, tuple[_StoredBackup, float]] = {}
+        self._uploading: set[str] = set()  # archive names of own running uploads
+        self._orphans_first_seen: dict[str, float] = {}
+        self._orphans_reported: set[str] = set()
 
     @property
     def _client(self) -> InternxtClient:
@@ -174,8 +181,20 @@ class InternxtBackupAgent(BackupAgent):
         """Upload a backup and then its metadata file."""
         await async_ensure_fresh_token(self._hass, self._entry)
         await self._check_free_space(backup.size)
-        tar_name, meta_name = suggested_names(backup)
+        tar_name = suggested_names(backup)[0]
+        self._uploading.add(tar_name)
+        try:
+            await self._upload_pair(open_stream, backup, on_progress)
+        finally:
+            self._uploading.discard(tar_name)
 
+    async def _upload_pair(
+        self,
+        open_stream: Callable[[], Coroutine[Any, Any, AsyncIterator[bytes]]],
+        backup: AgentBackup,
+        on_progress: OnProgressCallback,
+    ) -> None:
+        tar_name, meta_name = suggested_names(backup)
         started = monotonic()
         tar = await self._client.upload(
             await open_stream(),
@@ -331,7 +350,48 @@ class InternxtBackupAgent(BackupAgent):
             return _StoredBackup(backup=backup, tar=tar, metadata=meta)
 
         results = await asyncio.gather(*(load(meta) for meta in metas))
+        self._report_orphaned_archives(
+            tars, {meta.plain_name.removesuffix(METADATA_SUFFIX) for meta in metas}
+        )
         return {stored.backup.backup_id: stored for stored in results if stored}
+
+    def _report_orphaned_archives(
+        self, tars: dict[str, DriveFile], with_metadata: set[str]
+    ) -> None:
+        """Warn once about each archive that has no metadata file.
+
+        Such an archive is left when Home Assistant stopped between the two
+        uploads or cleaning up a failed upload failed too, or another tool put
+        it there. Home Assistant cannot list it, so the owner learns about it
+        from the log. It is kept for manual recovery, never deleted here.
+        """
+        now = monotonic()
+        orphans = {
+            tar.uuid: tar
+            for name, tar in tars.items()
+            if name not in with_metadata and tar.name not in self._uploading
+        }
+        self._orphans_first_seen = {
+            uuid: self._orphans_first_seen.get(uuid, now) for uuid in orphans
+        }
+        for uuid, tar in orphans.items():
+            if uuid in self._orphans_reported:
+                continue
+            if (stored_at := dt_util.parse_datetime(tar.modification_time or "")) and (
+                stored_at.tzinfo
+            ):
+                age = (dt_util.utcnow() - stored_at).total_seconds()
+            else:
+                age = now - self._orphans_first_seen[uuid]
+            if age < ORPHAN_GRACE:
+                continue
+            self._orphans_reported.add(uuid)
+            _LOGGER.warning(
+                "Found backup archive %s (%d bytes, %.1f MB) without metadata in "
+                "the Internxt backup folder. Home Assistant cannot list it; it is "
+                "kept so it can be restored manually or deleted in Internxt Drive",
+                tar.name, tar.size, tar.size / 1e6,
+            )  # fmt: skip
 
     async def _delete_orphaned_metadata(self, backup_id: str) -> bool:
         """Delete metadata of backup_id whose archive is already gone.

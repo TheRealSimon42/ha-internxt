@@ -305,12 +305,21 @@ class InternxtBackupAgent(BackupAgent):
             for f in files
             if f.type == "json" and f.plain_name.endswith(METADATA_SUFFIX)
         ]
+        # entries whose archive and metadata are unchanged since the last listing
+        # (same drive entry, stored object, size and time) need no new download
+        known = {stored.metadata.uuid: stored for stored in self._cache.values()}
         semaphore = asyncio.Semaphore(4)
 
         async def load(meta: DriveFile) -> _StoredBackup | None:
             tar = tars.get(meta.plain_name.removesuffix(METADATA_SUFFIX))
             if tar is None:
                 return None
+            if (
+                (previous := known.get(meta.uuid))
+                and previous.metadata == meta
+                and previous.tar == tar
+            ):
+                return previous
             try:
                 async with semaphore:
                     raw = await self._client.download_bytes(meta)

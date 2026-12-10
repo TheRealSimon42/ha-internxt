@@ -28,6 +28,7 @@ from .aiointernxt import (
     InternxtAccountError,
     InternxtAuthError,
     InternxtClient,
+    InternxtConnectionError,
     InternxtError,
     InternxtNotFoundError,
     InternxtQuotaError,
@@ -41,6 +42,13 @@ RECENT_TTL = 600  # keep own uploads visible while Internxt's listing catches up
 METADATA_VERSION = 1
 METADATA_SUFFIX = (
     ".metadata"  # plain name suffix; Internxt stores the extension "json" separately
+)
+# errors that concern the whole account or connection, not one file: never skip these
+ACCOUNT_WIDE_ERRORS = (
+    InternxtAuthError,
+    InternxtAccountError,
+    InternxtConnectionError,
+    InternxtQuotaError,
 )
 
 
@@ -224,13 +232,24 @@ class InternxtBackupAgent(BackupAgent):
 
     @handle_backup_errors
     async def async_delete_backup(self, backup_id: str, **kwargs: Any) -> None:
-        """Delete a backup and its metadata permanently (not to the trash)."""
-        stored = await self._find(backup_id)
-        await self._client.delete_file(stored.tar.uuid)
+        """Delete a backup and its metadata permanently (not to the trash).
+
+        Safe to retry: an archive that is already gone counts as deleted, and
+        metadata left behind by an earlier, partly failed attempt is removed too.
+        """
+        try:
+            stored = await self._find(backup_id)
+        except BackupNotFound:
+            if await self._delete_orphaned_metadata(backup_id):
+                return
+            raise
         with contextlib.suppress(InternxtNotFoundError):
-            await self._client.delete_file(stored.metadata.uuid)
+            await self._client.delete_file(stored.tar.uuid)
+        # the archive is gone, so the backup must not be listed any more
         self._cache.pop(backup_id, None)
         self._recent.pop(backup_id, None)
+        with contextlib.suppress(InternxtNotFoundError):
+            await self._client.delete_file(stored.metadata.uuid)
 
     @handle_backup_errors
     async def async_list_backups(self, **kwargs: Any) -> list[AgentBackup]:
@@ -292,8 +311,15 @@ class InternxtBackupAgent(BackupAgent):
             tar = tars.get(meta.plain_name.removesuffix(METADATA_SUFFIX))
             if tar is None:
                 return None
-            async with semaphore:
-                raw = await self._client.download_bytes(meta)
+            try:
+                async with semaphore:
+                    raw = await self._client.download_bytes(meta)
+            except ACCOUNT_WIDE_ERRORS:
+                raise
+            except InternxtError as err:
+                # one broken file must not hide the healthy backups
+                _LOGGER.warning("Skipping metadata %s: %s", meta.name, err)
+                return None
             try:
                 data = json.loads(raw)
                 backup = AgentBackup.from_dict(
@@ -306,3 +332,33 @@ class InternxtBackupAgent(BackupAgent):
 
         results = await asyncio.gather(*(load(meta) for meta in metas))
         return {stored.backup.backup_id: stored for stored in results if stored}
+
+    async def _delete_orphaned_metadata(self, backup_id: str) -> bool:
+        """Delete metadata of backup_id whose archive is already gone.
+
+        Left behind when deleting the archive worked but deleting the metadata
+        failed. Such metadata is not listed, so it is looked up here.
+        """
+        files = await self._client.list_files(self._folder_uuid)
+        tars = {f.plain_name for f in files if f.type == "tar"}
+        found = False
+        for meta in files:
+            if (
+                meta.type != "json"
+                or not meta.plain_name.endswith(METADATA_SUFFIX)
+                or meta.plain_name.removesuffix(METADATA_SUFFIX) in tars
+            ):
+                continue
+            try:
+                data = json.loads(await self._client.download_bytes(meta))
+            except ACCOUNT_WIDE_ERRORS:
+                raise
+            except (InternxtError, ValueError) as err:
+                _LOGGER.debug("Skipping metadata %s: %s", meta.name, err)
+                continue
+            if not isinstance(data, dict) or data.get("backup_id") != backup_id:
+                continue
+            with contextlib.suppress(InternxtNotFoundError):
+                await self._client.delete_file(meta.uuid)
+            found = True
+        return found

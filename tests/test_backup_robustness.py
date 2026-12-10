@@ -41,6 +41,7 @@ async def _upload(agent: Any, backup: Any) -> None:
 def _expire(agent: Any) -> None:
     """Forget everything the agent knows, so the next call lists Internxt again."""
     agent._cache_expires = 0
+    agent._cache.clear()
     agent._recent.clear()
 
 

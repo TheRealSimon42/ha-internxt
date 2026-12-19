@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator
 import logging
 from pathlib import Path, PurePosixPath
 import secrets
-from typing import IO, Any
+from typing import IO
 
 import voluptuous as vol
 
@@ -23,6 +23,7 @@ from homeassistant.core import (
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
+from homeassistant.util.json import JsonValueType
 
 from . import InternxtConfigEntry, async_ensure_fresh_token
 from .aiointernxt import (
@@ -191,7 +192,7 @@ async def _async_upload(hass: HomeAssistant, call: ServiceCall) -> ServiceRespon
         _check_files, hass, call.data[CONF_FILENAME]
     )
     client = entry.runtime_data.client
-    uploaded: list[dict[str, Any]] = []
+    uploaded: list[JsonValueType] = []
     current = folder_path
     try:
         await async_ensure_fresh_token(hass, entry)
@@ -262,7 +263,7 @@ async def _async_delete(hass: HomeAssistant, call: ServiceCall) -> ServiceRespon
                 translation_placeholders={"path": raw, "folder": backup_folder},
             )
 
-    deleted: list[str] = []
+    deleted: list[JsonValueType] = []
     missing: list[str] = []
     failed: list[str] = []
     for raw, target in zip(call.data[CONF_PATH], targets, strict=True):

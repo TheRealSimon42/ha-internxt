@@ -95,7 +95,7 @@ def handle_backup_errors[**P, R](
 
     @wraps(func)
     async def wrapper(
-        self: InternxtBackupAgent, *args: P.args, **kwargs: P.kwargs
+        self: InternxtBackupAgent, /, *args: P.args, **kwargs: P.kwargs
     ) -> R:
         try:
             return await func(self, *args, **kwargs)
@@ -172,6 +172,7 @@ class InternxtBackupAgent(BackupAgent):
     @handle_backup_errors
     async def async_upload_backup(
         self,
+        /,
         *,
         open_stream: Callable[[], Coroutine[Any, Any, AsyncIterator[bytes]]],
         backup: AgentBackup,
@@ -232,7 +233,7 @@ class InternxtBackupAgent(BackupAgent):
 
     @handle_backup_errors
     async def async_download_backup(
-        self, backup_id: str, **kwargs: Any
+        self, /, backup_id: str, **kwargs: Any
     ) -> AsyncIterator[bytes]:
         """Stream a backup back from Internxt."""
         stored = await self._find(backup_id)
@@ -250,7 +251,7 @@ class InternxtBackupAgent(BackupAgent):
         return iterate()
 
     @handle_backup_errors
-    async def async_delete_backup(self, backup_id: str, **kwargs: Any) -> None:
+    async def async_delete_backup(self, /, backup_id: str, **kwargs: Any) -> None:
         """Delete a backup and its metadata permanently (not to the trash).
 
         Safe to retry: an archive that is already gone counts as deleted, and
@@ -271,12 +272,12 @@ class InternxtBackupAgent(BackupAgent):
             await self._client.delete_file(stored.metadata.uuid)
 
     @handle_backup_errors
-    async def async_list_backups(self, **kwargs: Any) -> list[AgentBackup]:
+    async def async_list_backups(self, /, **kwargs: Any) -> list[AgentBackup]:
         """List backups."""
         return [stored.backup for stored in (await self._list_cached()).values()]
 
     @handle_backup_errors
-    async def async_get_backup(self, backup_id: str, **kwargs: Any) -> AgentBackup:
+    async def async_get_backup(self, /, backup_id: str, **kwargs: Any) -> AgentBackup:
         """Return one backup."""
         return (await self._find(backup_id)).backup
 

@@ -245,7 +245,7 @@ class InternxtConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Choose the backup folder, then test it and create the entry."""
-        assert self._credentials is not None
+        assert self._email is not None and self._credentials is not None
         errors: dict[str, str] = {}
         suggested = DEFAULT_FOLDER_NAME
         if user_input is not None:

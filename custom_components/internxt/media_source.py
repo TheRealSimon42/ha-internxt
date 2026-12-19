@@ -148,7 +148,7 @@ class InternxtMediaSource(MediaSource):
         return BrowseMediaSource(
             domain=DOMAIN,
             identifier=f"{entry.entry_id}/i/{file.uuid}/{file.name}",
-            media_class=MEDIA_CLASSES[mime.split("/")[0]],
+            media_class=MEDIA_CLASSES[mime.split("/", maxsplit=1)[0]],
             media_content_type=mime,
             title=file.name,
             can_play=True,

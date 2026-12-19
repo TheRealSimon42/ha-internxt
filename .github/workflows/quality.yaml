@@ -1,0 +1,61 @@
+name: Quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Ruff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.14"
+      # Pinned: a new ruff can change what a rule flags. Raise it on purpose,
+      # together with whatever it newly reports.
+      - run: pip install "ruff==0.17.3"
+      - run: ruff check .
+      - run: ruff format --check .
+
+  typecheck:
+    name: mypy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.14"
+      - run: pip install "pytest-homeassistant==2026.11.2" "mypy==2.5.0"
+      - name: Integration (strict, settings in pyproject.toml)
+        run: mypy custom_components/internxt
+      - name: Library on the oldest Python it supports
+        run: mypy --python-version 3.13 aiointernxt/src/aiointernxt
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.14"
+      - run: pip install "pytest-homeassistant==2026.11.2" pytest-cov
+      # What counts and the minimum are in pyproject.toml ([tool.coverage]).
+      - run: python -m pytest -q --cov

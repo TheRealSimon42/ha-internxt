@@ -42,8 +42,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - ha: "2026.10" # pytest-homeassistant-custom-component
+          # The oldest Home Assistant hacs.json declares;
+          # tests/test_min_ha_version_tested.py keeps the two in step.
+          - ha: "2026.4.0"
+            test_package: "pytest-homeassistant-custom-component==0.13.321"
+          - ha: "2026.10"
+            test_package: "pytest-homeassistant-custom-component==0.13.375"
           - ha: "2026.11.2" # pytest-homeassistant, shipped by Home Assistant since 2026.11
+            test_package: "pytest-homeassistant==2026.11.2"
+          # The newest release on PyPI, betas included. The legs above are pinned
+          # and never change; this one makes the weekly run notice a new release.
+          - ha: "latest"
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -51,10 +60,28 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.14"
-      - name: Install Home Assistant 2026.10 test environment
-        if: matrix.ha == '2026.10'
-        run: pip install "pytest-homeassistant-custom-component==0.13.375"
+      - name: Find the newest Home Assistant test package
+        id: newest
+        if: matrix.ha == 'latest'
+        # Pinned to exactly that version: if it cannot be installed here (a new
+        # Python requirement, for example), the leg fails instead of quietly
+        # testing an older Home Assistant.
+        run: |
+          pip install packaging
+          version=$(curl -sf --retry 3 https://pypi.org/pypi/pytest-homeassistant/json | python -c '
+          import json, sys
+          from packaging.version import Version
+          releases = json.load(sys.stdin)["releases"]
+          print(max((v for v, files in releases.items() if any(not f["yanked"] for f in files)), key=Version))')
+          echo "test_package=pytest-homeassistant==$version" >> "$GITHUB_OUTPUT"
       - name: Install Home Assistant ${{ matrix.ha }} test environment
-        if: matrix.ha != '2026.10'
-        run: pip install "pytest-homeassistant==${{ matrix.ha }}"
+        run: pip install "${{ matrix.test_package || steps.newest.outputs.test_package }}"
+      - name: Check the installed Home Assistant version
+        run: |
+          python -c "
+          import sys
+          import homeassistant.const as const
+          print('Home Assistant', const.__version__)
+          leg = '${{ matrix.ha }}'
+          sys.exit(leg != 'latest' and not (const.__version__ + '.').startswith(leg + '.'))"
       - run: python -m pytest -q

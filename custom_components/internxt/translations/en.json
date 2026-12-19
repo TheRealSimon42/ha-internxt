@@ -121,6 +121,9 @@
     "backup_folder_protected": {
       "message": "{path} is in the backup folder {folder}. Delete backups in Settings → System → Backups instead, so Home Assistant keeps track of them."
     },
+    "backup_folder_upload": {
+      "message": "{destination} is in the backup folder {folder}. Only Home Assistant's backups belong there; choose another destination folder."
+    },
     "overwrite_incomplete": {
       "message": "The new version of {path} was uploaded as {temp}, the old version is in the Internxt trash, but renaming failed ({error}). Rename {temp} in Internxt."
     },

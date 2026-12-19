@@ -187,6 +187,18 @@ def _internxt_error(
 async def _async_upload(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     entry = _loaded_entry(hass, call.data[CONF_CONFIG_ENTRY_ID])
     folder_path = _clean_folder(call.data[CONF_DESTINATION_FOLDER])
+    backup_folder = backup_folder_path(entry.data)
+    if is_inside(folder_path, backup_folder):
+        # Only Home Assistant writes there: with overwrite, this action would replace
+        # a backup or its metadata, and any other file shows up as a broken backup.
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="backup_folder_upload",
+            translation_placeholders={
+                "folder": backup_folder,
+                "destination": folder_path,
+            },
+        )
     files = await hass.async_add_executor_job(
         _check_files, hass, call.data[CONF_FILENAME]
     )

@@ -121,6 +121,9 @@
     "backup_folder_protected": {
       "message": "{path} liegt im Backup-Ordner {folder}. Backups bitte unter Einstellungen → System → Backups löschen, damit Home Assistant den Überblick behält."
     },
+    "backup_folder_upload": {
+      "message": "{destination} liegt im Backup-Ordner {folder}. Dorthin gehören nur die Backups von Home Assistant; bitte einen anderen Zielordner wählen."
+    },
     "overwrite_incomplete": {
       "message": "Die neue Fassung von {path} liegt als {temp} in Internxt, die alte im Papierkorb, aber das Umbenennen ist fehlgeschlagen ({error}). Benenne {temp} in Internxt um."
     },

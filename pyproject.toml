@@ -5,3 +5,51 @@ asyncio_default_fixture_loop_scope = "function"
 addopts = "-p no:respx"
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["custom_components/internxt"]
+# The copy of the library is tested in aiointernxt/tests against a fake of the API.
+omit = ["custom_components/internxt/aiointernxt/*"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 90
+
+[tool.ruff]
+target-version = "py313" # the oldest Python the library supports
+# Tools that are run by hand and not shipped.
+extend-exclude = ["poc", "scripts"]
+
+[tool.ruff.lint]
+# The basics plus the rule families the "# noqa" comments in the code name.
+select = ["E", "W", "F", "B", "UP", "SIM", "RUF", "ASYNC", "S", "BLE", "PLC", "PLE"]
+ignore = [
+    "E501", # line length is the formatter's business
+    "S101", # assert is used to narrow types
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = [
+    "F811", # a fixture imported from another test module and used as an argument
+    "PLC0415", # imports inside a test
+    "S105", # made-up passwords and tokens
+    "S106",
+    "S603", # test_crypto.py runs the openssl CLI with fixed arguments
+]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+
+[[tool.mypy.overrides]]
+# Home Assistant 2026.10 replaced voluptuous with probatio and makes
+# `import voluptuous` return it at run time, while its annotations name the
+# probatio classes. Checked as Any, the schemas fit the cores before and after.
+module = "voluptuous.*"
+follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+# Before 2026.11 these packages re-export HomeAssistantView, BrowseError and
+# MediaClass without listing them in __all__.
+module = ["homeassistant.components.http", "homeassistant.components.media_player"]
+implicit_reexport = true

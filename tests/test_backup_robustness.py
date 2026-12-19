@@ -54,7 +54,10 @@ def _metadata_of(fake_client: FakeClient, backup_id: str) -> DriveFile:
 
 
 def _fail_download_for(
-    monkeypatch: pytest.MonkeyPatch, fake_client: FakeClient, uuid: str, error: Exception
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeClient,
+    uuid: str,
+    error: Exception,
 ) -> None:
     original = fake_client.download_bytes
 

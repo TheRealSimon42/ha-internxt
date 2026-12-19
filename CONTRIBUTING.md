@@ -25,3 +25,14 @@ python3 -m venv .venv-ha && .venv-ha/bin/pip install "pytest-homeassistant==2026
 ```
 
 When Internxt changes something, [internxt/rclone-adapter](https://github.com/internxt/rclone-adapter) usually follows first; it is the reference this client was ported from.
+
+## Checks
+
+CI also runs ruff, mypy in strict mode and a coverage minimum (`.github/workflows/quality.yaml`, settings in `pyproject.toml`). The same locally:
+
+```bash
+.venv-ha/bin/pip install pytest-cov "mypy==2.5.0" "ruff==0.17.3"
+.venv-ha/bin/ruff check . && .venv-ha/bin/ruff format --check .
+.venv-ha/bin/mypy custom_components/internxt
+.venv-ha/bin/python -m pytest --cov
+```

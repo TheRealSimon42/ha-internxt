@@ -464,7 +464,7 @@ async def _failing(data: bytes, exc: Exception) -> AsyncIterator[bytes]:
 async def test_source_stream_error_is_stream_error(
     fake, monkeypatch, size: int
 ) -> None:
-    server, client = fake
+    _, client = fake
     monkeypatch.setattr(client_mod, "MULTIPART_THRESHOLD", 2_000_000)
     monkeypatch.setattr(client_mod, "MIN_PART_SIZE", 1)
     await client.login("simon@example.com", PASSWORD)
@@ -525,7 +525,7 @@ async def test_no_secrets_in_reprs_and_storage_errors(fake) -> None:
             status=403,
             text="<Error><Code>SignatureDoesNotMatch</Code>"
             "<Signature>SECRETSIG</Signature></Error>",
-        )  # fmt: skip
+        )
     ]
     with pytest.raises(InternxtError) as err:
         await client.upload_bytes(b"data", folder_uuid="root-uuid", name="a.tar")
@@ -601,7 +601,7 @@ async def test_quota_and_account_errors(fake) -> None:
     with pytest.raises(InternxtAccountBlocked):
         await status(403, {"message": "blocked", "error": "ACCOUNT_BLOCKED"})
     assert not issubclass(InternxtAccountBlocked, InternxtAuthError)  # no reauth loop
-    with pytest.raises(InternxtConnectionError, match="Max space|upstream|503"):
+    with pytest.raises(InternxtConnectionError, match=r"Max space|upstream|503"):
         server.info_override = lambda: web.json_response(
             {"error": "upstream"}, status=503
         )

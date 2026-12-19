@@ -105,7 +105,9 @@ def handle_backup_errors[**P, R](
             raise self.translate_error(err) from err
         except TimeoutError as err:
             raise BackupAgentError(
-                translation_domain=DOMAIN, translation_key="operation_failed"
+                translation_domain=DOMAIN,
+                translation_key="operation_failed",
+                translation_placeholders={"error": str(err) or "timeout"},
             ) from err
 
     return wrapper

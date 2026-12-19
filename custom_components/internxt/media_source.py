@@ -42,6 +42,8 @@ MEDIA_CLASSES = {
     "video": MediaClass.VIDEO,
     "audio": MediaClass.MUSIC,
 }
+# An SVG opened as a page runs the scripts in it, here with access to Home Assistant.
+NOT_SERVED = {"image/svg+xml"}
 
 
 async def async_get_media_source(hass: HomeAssistant) -> MediaSource:
@@ -52,7 +54,9 @@ async def async_get_media_source(hass: HomeAssistant) -> MediaSource:
 
 def _mime(name: str) -> str | None:
     mime, _ = mimetypes.guess_type(name)
-    return mime if mime and mime.split("/")[0] in MEDIA_CLASSES else None
+    if not mime or mime in NOT_SERVED or mime.split("/")[0] not in MEDIA_CLASSES:
+        return None
+    return mime
 
 
 def _loaded_entry(hass: HomeAssistant, entry_id: str) -> InternxtConfigEntry | None:
@@ -251,6 +255,9 @@ class InternxtMediaView(http.HomeAssistantView):
         response.content_type = mime
         response.content_length = max(end - start + 1, 0)
         response.headers["Accept-Ranges"] = "bytes"
+        # Home Assistant adds this header after the handler returns, which is too late
+        # for a stream: without it a browser may take a mislabeled file for a page.
+        response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Cache-Control"] = "private, max-age=3600"
         if partial:
             response.headers["Content-Range"] = f"bytes {start}-{end}/{file.size}"

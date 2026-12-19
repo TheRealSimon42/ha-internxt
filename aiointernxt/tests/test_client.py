@@ -742,3 +742,33 @@ async def test_range_mismatch_is_rejected(fake) -> None:
     with pytest.raises(InternxtError, match="range"):
         await client.download(f, start=100, end=199)
     assert _connections(client) == 0
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "../users/cli/refresh?",
+        "../users/cli/refresh#",
+        "..",
+        ".",
+        "",
+        "a/b",
+        "a\\b",
+        "a?b",
+        "a#b",
+        "a\nb",
+        "a%2Fb",
+    ],
+)
+async def test_ids_cannot_leave_their_place_in_the_url(fake, bad: str) -> None:
+    """An id from outside must not turn a request into one for another endpoint."""
+    server, client = fake
+    await client.login("simon@example.com", PASSWORD)
+    for call in (client.file_meta, client.list_files, client.list_folders):
+        with pytest.raises(InternxtError, match="invalid id"):
+            await call(bad)
+    with pytest.raises(InternxtError, match="invalid id"):
+        await client.delete_file(bad)
+    with pytest.raises(InternxtError, match="invalid id"):
+        await client.rename_file(bad, "x.txt")
+    assert server.refresh_calls == 0

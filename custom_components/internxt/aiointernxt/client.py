@@ -21,6 +21,7 @@ import re
 import secrets
 import time
 from typing import Any
+from urllib.parse import quote
 
 import aiohttp
 
@@ -70,6 +71,21 @@ FOLDER_SETTLE_DELAY = 0.5  # adapter waits 500 ms before using a new folder
 LIMITS_TTL = 3600.0
 
 ProgressCallback = Callable[[int], None]
+
+
+_NOT_IN_AN_ID = re.compile(r"[/\\?#%\x00-\x20\x7f]")
+
+
+def _segment(value: str) -> str:
+    """An id as one segment of a URL path.
+
+    Ids reach the client from outside, e.g. from the address of a media request.
+    Without this check "..", "/", "?" or "#" in an id would turn the request into
+    one for another endpoint, sent with the account's token.
+    """
+    if value in ("", ".", "..") or _NOT_IN_AN_ID.search(value):
+        raise InternxtNotFoundError(f"invalid id {value[:50]!r}")
+    return quote(value, safe="")
 
 
 def _now_iso() -> str:
@@ -355,7 +371,7 @@ class InternxtClient:
                 params["cursor"] = cursor
             data = await self._request(
                 "GET",
-                f"{self._drive}/folders/v2/content/{folder_uuid}/{kind}",
+                f"{self._drive}/folders/v2/content/{_segment(folder_uuid)}/{kind}",
                 headers=self._bearer(),
                 params=params,
             )
@@ -434,7 +450,7 @@ class InternxtClient:
         """Delete permanently (not to trash)."""
         await self._request(
             "DELETE",
-            f"{self._drive}/files/{file_uuid}",
+            f"{self._drive}/files/{_segment(file_uuid)}",
             headers=self._bearer(),
             expect_json=False,
         )
@@ -445,7 +461,7 @@ class InternxtClient:
         plain_name, file_type = split_name(name)
         await self._request(
             "PUT",
-            f"{self._drive}/files/{file_uuid}/meta",
+            f"{self._drive}/files/{_segment(file_uuid)}/meta",
             headers=self._bearer(),
             json={"plainName": plain_name, "type": file_type},
             expect_json=False,
@@ -466,7 +482,9 @@ class InternxtClient:
     async def file_meta(self, file_uuid: str) -> DriveFile:
         """Metadata of one file by its drive uuid."""
         data = await self._request(
-            "GET", f"{self._drive}/files/{file_uuid}/meta", headers=self._bearer()
+            "GET",
+            f"{self._drive}/files/{_segment(file_uuid)}/meta",
+            headers=self._bearer(),
         )
         return DriveFile.from_api(data)
 
@@ -549,7 +567,7 @@ class InternxtClient:
         shard["hash"] = crypto.file_hash(sha.digest())
         finish = await self._request(
             "POST",
-            f"{self._network}/v2/buckets/{bucket}/files/finish",
+            f"{self._network}/v2/buckets/{_segment(bucket)}/files/finish",
             headers=self._basic(),
             json={"index": index.hex(), "shards": [shard]},
             timeout=self._slow_timeout,
@@ -580,7 +598,7 @@ class InternxtClient:
     async def _start_upload(self, size: int, parts: int) -> dict[str, Any]:
         data = await self._request(
             "POST",
-            f"{self._network}/v2/buckets/{self.user.bucket}/files/start",
+            f"{self._network}/v2/buckets/{_segment(self.user.bucket)}/files/start",
             headers=self._basic(),
             params={"multiparts": str(parts)},
             json={"uploads": [{"index": 0, "size": size}]},
@@ -788,7 +806,7 @@ class InternxtClient:
         bucket = self.user.bucket
         info = await self._request(
             "GET",
-            f"{self._network}/buckets/{bucket}/files/{file.file_id}/info",
+            f"{self._network}/buckets/{_segment(bucket)}/files/{_segment(file.file_id)}/info",
             headers=self._basic(),
         )
         shards = info.get("shards") or []

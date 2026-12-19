@@ -24,4 +24,6 @@ python3 -m venv .venv-ha && .venv-ha/bin/pip install "pytest-homeassistant==2026
 .venv-ha/bin/python -m pytest
 ```
 
+CI runs the integration tests on the oldest Home Assistant that `hacs.json` declares, on two pinned releases and on the newest one from PyPI, betas included. If you raise the minimum in `hacs.json`, change the first leg in `.github/workflows/tests.yaml` with it; `tests/test_min_ha_version_tested.py` fails otherwise. A red `latest` leg on an untouched branch means a new Home Assistant changed something, which is what that leg is for.
+
 When Internxt changes something, [internxt/rclone-adapter](https://github.com/internxt/rclone-adapter) usually follows first; it is the reference this client was ported from.
